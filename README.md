@@ -79,3 +79,11 @@
 - [Use Case в PNG](docs/use_case/use_case_diagram.png) и [SVG](docs/use_case/use_case_diagram.svg)
 - [Четыре диаграммы последовательности и описание сценариев](docs/behavior/README.md)
 - [Диаграммы поведения в Wiki](https://github.com/mpleteneva33-lab/smart-todo-srs-/wiki/Диаграммы-поведения)
+
+## Лабораторная работа № 6 — Тестирование API в Postman
+
+Подготовлены учебный REST API трекера, коллекция Postman с позитивными и негативными примерами, окружение и локальный mock-сервер. Проверены журнал воды, дневная цель, сводка и настройки напоминаний.
+
+- [Описание API, маршруты и запуск](docs/api/README.md)
+- [Коллекция Postman v2.1](docs/api/WaterTracker_API_Collection.json) и [окружение](docs/api/WaterTracker_Local_Environment.json)
+- [Локальный mock-сервер](docs/api/mock-server.cjs)
