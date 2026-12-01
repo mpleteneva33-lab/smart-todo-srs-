@@ -1,0 +1,1973 @@
+{
+  "info": {
+    "_postman_id": "f1705f6e-c538-4d4d-bcdc-097321454445",
+    "name": "Water Tracker API — лабораторная № 6",
+    "description": "Вариант 24. Учебный REST API трекера воды. Примеры ответов фиксированы. Используйте окружение Water Tracker Local и запускайте запросы по порядку.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "max_response_ms",
+      "value": "1000",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Время ответа в пределах лимита\", function () {",
+          "  const limit = Number(pm.variables.get('max_response_ms'));",
+          "  pm.expect(limit).to.be.above(0);",
+          "  pm.expect(pm.response.responseTime).to.be.below(limit);",
+          "});",
+          "",
+          "if (pm.response.code !== 204) {",
+          "  pm.test(\"Сервер вернул JSON\", function () {",
+          "    pm.response.to.be.json;",
+          "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Журнал воды",
+      "description": "Добавление, чтение и удаление записей. Запустите всю папку по порядку, чтобы передать идентификатор новой порции.",
+      "item": [
+        {
+          "name": "Добавить порцию · 250 мл",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "  });",
+                  "  pm.test(\"Порция, время и Location\", function () {",
+                  "    pm.expect(data.id).to.be.a('number');",
+                  "    pm.expect(Number.isSafeInteger(data.id) && data.id > 0).to.equal(true);",
+                  "    pm.expect(data.amount_ml).to.equal(JSON.parse(pm.request.body.raw).amount_ml);",
+                  "    pm.expect(data.consumed_at).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:\\d{2})$/);",
+                  "    pm.expect(Number.isFinite(Date.parse(data.consumed_at))).to.equal(true);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.equal('/api/entries/' + data.id);",
+                  "  });",
+                  "  pm.test(\"Сохранение ID для следующих запросов\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(Number.isSafeInteger(data.id) && data.id > 0).to.equal(true);",
+                  "    pm.environment.set('entry_id', String(data.id));",
+                  "    pm.expect(pm.environment.get('entry_id')).to.equal(String(data.id));",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-created"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_ml\": 250\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/entries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ]
+            },
+            "description": "Имитация записи выпитых 250 мл. Тест сохраняет ID из ответа для следующих запросов."
+          },
+          "response": [
+            {
+              "name": "entry-created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount_ml\": 250\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/entries",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Location",
+                  "value": "/api/entries/3"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 3,\n  \"amount_ml\": 250,\n  \"consumed_at\": \"2026-12-01T09:00:00+03:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Прочитать созданную порцию",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"ID из POST и данные порции\", function () {",
+                  "    pm.expect(pm.environment.get('entry_id')).to.match(/^[1-9]\\d*$/);",
+                  "    pm.expect(String(data.id)).to.equal(pm.environment.get('entry_id'));",
+                  "    pm.expect(data.amount_ml).to.equal(250);",
+                  "    pm.expect(Number.isFinite(Date.parse(data.consumed_at))).to.equal(true);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-by-id"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries/{{entry_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries",
+                "{{entry_id}}"
+              ]
+            },
+            "description": "Берёт entry_id из успешного POST. Подтверждает, что HTTP-ответ содержит данные ожидаемой порции."
+          },
+          "response": [
+            {
+              "name": "entry-by-id",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries",
+                    "3"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 3,\n  \"amount_ml\": 250,\n  \"consumed_at\": \"2026-12-01T09:00:00+03:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить журнал · есть записи",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Журнал за нужную дату и порядок по времени\", function () {",
+                  "    pm.expect(data.date).to.equal(pm.variables.get('sample_date'));",
+                  "    pm.expect(data.entries).to.be.an('array').with.lengthOf(2);",
+                  "    pm.expect(data.entries.map(function (entry) { return entry.amount_ml; })).to.deep.equal([500, 250]);",
+                  "    data.entries.forEach(function (entry) {",
+                  "      pm.expect(Number.isSafeInteger(entry.id) && entry.id > 0).to.equal(true);",
+                  "      pm.expect(entry.consumed_at.slice(0, 10)).to.equal(data.date);",
+                  "    });",
+                  "    pm.expect(Date.parse(data.entries[0].consumed_at)).to.be.above(Date.parse(data.entries[1].consumed_at));",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entries-filled"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries?date={{sample_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{sample_date}}"
+                }
+              ]
+            },
+            "description": "Порции за выбранную дату в порядке от новой к старой."
+          },
+          "response": [
+            {
+              "name": "entries-filled",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries?date=2026-12-01",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-01"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"date\": \"2026-12-01\",\n  \"entries\": [\n    {\n      \"id\": 2,\n      \"amount_ml\": 500,\n      \"consumed_at\": \"2026-12-01T12:15:00+03:00\"\n    },\n    {\n      \"id\": 1,\n      \"amount_ml\": 250,\n      \"consumed_at\": \"2026-12-01T08:15:00+03:00\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить журнал · пустой день",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Пустой массив за выбранный день\", function () {",
+                  "    pm.expect(data.date).to.equal(pm.variables.get('empty_date'));",
+                  "    pm.expect(data.entries).to.be.an('array').that.is.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entries-empty"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries?date={{empty_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{empty_date}}"
+                }
+              ]
+            },
+            "description": "День существует, но порций за него нет."
+          },
+          "response": [
+            {
+              "name": "entries-empty",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries?date=2026-12-02",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-02"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"date\": \"2026-12-02\",\n  \"entries\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить журнал · некорректная дата",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_DATE\");",
+                  "    pm.expect(data.error.field).to.equal(\"date\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entries-date-invalid"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries?date={{invalid_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{invalid_date}}"
+                }
+              ]
+            },
+            "description": "Дата указана в формате YYYY-MM-DD, но 30 февраля не существует."
+          },
+          "response": [
+            {
+              "name": "entries-date-invalid",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries?date=2026-02-30",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-02-30"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_DATE\",\n    \"message\": \"Укажите существующую дату в формате YYYY-MM-DD.\",\n    \"field\": \"date\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Добавить порцию · 0 мл вне диапазона",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_AMOUNT\");",
+                  "    pm.expect(data.error.field).to.equal(\"amount_ml\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-amount-zero"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_ml\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/entries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ]
+            },
+            "description": "Отрицательный сценарий для проверки диапазона объёма 1–2 000 мл."
+          },
+          "response": [
+            {
+              "name": "entry-amount-zero",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount_ml\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/entries",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_AMOUNT\",\n    \"message\": \"Объём должен быть целым числом от 1 до 2 000 мл.\",\n    \"field\": \"amount_ml\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Добавить порцию · 2001 мл вне диапазона",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_AMOUNT\");",
+                  "    pm.expect(data.error.field).to.equal(\"amount_ml\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-amount-over-limit"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_ml\": 2001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/entries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries"
+              ]
+            },
+            "description": "Отрицательный сценарий для проверки диапазона объёма 1–2 000 мл."
+          },
+          "response": [
+            {
+              "name": "entry-amount-over-limit",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount_ml\": 2001\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/entries",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_AMOUNT\",\n    \"message\": \"Объём должен быть целым числом от 1 до 2 000 мл.\",\n    \"field\": \"amount_ml\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Удалить выбранную порцию",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 204\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Подставлен ID и ответ без тела\", function () {",
+                  "  pm.expect(pm.environment.get('entry_id')).to.match(/^[1-9]\\d*$/);",
+                  "  pm.expect(pm.response.text()).to.equal('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-deleted"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries/{{entry_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries",
+                "{{entry_id}}"
+              ]
+            },
+            "description": "Имитация подтверждённого удаления по ID из успешного POST."
+          },
+          "response": [
+            {
+              "name": "entry-deleted",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries",
+                    "3"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Проверить порцию после удаления",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"ENTRY_NOT_FOUND\");",
+                  "    pm.expect(data.error.field).to.equal(\"id\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-after-deletion"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries/{{entry_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries",
+                "{{entry_id}}"
+              ]
+            },
+            "description": "Фиксированный ответ для стадии после удаления. Имя примера выбирает ответ по тому же URL."
+          },
+          "response": [
+            {
+              "name": "entry-after-deletion",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries",
+                    "3"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"ENTRY_NOT_FOUND\",\n    \"message\": \"Запись о воде не найдена.\",\n    \"field\": \"id\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Удалить неизвестную порцию",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"ENTRY_NOT_FOUND\");",
+                  "    pm.expect(data.error.field).to.equal(\"id\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "entry-delete-missing"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/entries/{{missing_entry_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "entries",
+                "{{missing_entry_id}}"
+              ]
+            },
+            "description": "Например, запись уже удалена или указан неизвестный ID."
+          },
+          "response": [
+            {
+              "name": "entry-delete-missing",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/entries/999",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "entries",
+                    "999"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"ENTRY_NOT_FOUND\",\n    \"message\": \"Запись о воде не найдена.\",\n    \"field\": \"id\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Цель и сводка",
+      "description": "Сохранение цели и представления дня с заданной целью и без неё.",
+      "item": [
+        {
+          "name": "Сохранить дневную цель · 2 000 мл",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Цель из запроса принята\", function () {",
+                  "    pm.expect(data.target_ml).to.equal(JSON.parse(pm.request.body.raw).target_ml);",
+                  "    pm.expect(Number.isInteger(data.target_ml)).to.equal(true);",
+                  "    pm.expect(data.target_ml).to.be.within(1, 10000);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "goal-saved"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_ml\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/goal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "goal"
+              ]
+            },
+            "description": "Замена действующей цели. Значение применяется при расчёте для каждого дня."
+          },
+          "response": [
+            {
+              "name": "goal-saved",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"target_ml\": 2000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/goal",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "goal"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"target_ml\": 2000\n}"
+            }
+          ]
+        },
+        {
+          "name": "Сохранить дневную цель · выше лимита",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_GOAL\");",
+                  "    pm.expect(data.error.field).to.equal(\"target_ml\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "goal-invalid"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_ml\": 10001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/goal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "goal"
+              ]
+            },
+            "description": "Граничный отрицательный сценарий для допустимого диапазона 1–10 000 мл."
+          },
+          "response": [
+            {
+              "name": "goal-invalid",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"target_ml\": 10001\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/goal",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "goal"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_GOAL\",\n    \"message\": \"Цель должна быть целым числом от 1 до 10 000 мл.\",\n    \"field\": \"target_ml\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить сводку · 750 мл и 38%",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Сумма, цель и округлённый прогресс\", function () {",
+                  "    pm.expect(data.date).to.equal(pm.variables.get('sample_date'));",
+                  "    pm.expect(data.total_ml).to.equal(750);",
+                  "    pm.expect(data.target_ml).to.equal(2000);",
+                  "    pm.expect(data.progress_percent).to.equal(38);",
+                  "    pm.expect(data.progress_percent).to.equal(Math.round(data.total_ml * 100 / data.target_ml));",
+                  "    pm.expect(data.goal_reached).to.equal(data.total_ml >= data.target_ml);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "summary-goal-set"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/summary?date={{sample_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{sample_date}}"
+                }
+              ]
+            },
+            "description": "Две порции за день, 250 мл и 500 мл, при цели 2 000 мл."
+          },
+          "response": [
+            {
+              "name": "summary-goal-set",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/summary?date=2026-12-01",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-01"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"date\": \"2026-12-01\",\n  \"total_ml\": 750,\n  \"target_ml\": 2000,\n  \"progress_percent\": 38,\n  \"goal_reached\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить сводку · цель ещё не задана",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Сумма доступна, поля цели и прогресса пусты\", function () {",
+                  "    pm.expect(data.date).to.equal(pm.variables.get('no_goal_date'));",
+                  "    pm.expect(data.total_ml).to.equal(250);",
+                  "    pm.expect(data).to.have.property('target_ml', null);",
+                  "    pm.expect(data).to.have.property('progress_percent', null);",
+                  "    pm.expect(data).to.have.property('goal_reached', null);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "summary-no-goal"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/summary?date={{no_goal_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{no_goal_date}}"
+                }
+              ]
+            },
+            "description": "Самостоятельный пример состояния трекера до задания цели."
+          },
+          "response": [
+            {
+              "name": "summary-no-goal",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/summary?date=2026-11-30",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-11-30"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"date\": \"2026-11-30\",\n  \"total_ml\": 250,\n  \"target_ml\": null,\n  \"progress_percent\": null,\n  \"goal_reached\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить сводку · новый день",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Цель сохраняется, дневная сумма и прогресс равны нулю\", function () {",
+                  "    pm.expect(data.date).to.equal(pm.variables.get('empty_date'));",
+                  "    pm.expect(data.total_ml).to.equal(0);",
+                  "    pm.expect(data.target_ml).to.equal(2000);",
+                  "    pm.expect(data.progress_percent).to.equal(0);",
+                  "    pm.expect(data.goal_reached).to.equal(false);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "summary-new-day"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/summary?date={{empty_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{empty_date}}"
+                }
+              ]
+            },
+            "description": "На следующий день порций ещё нет, цель остаётся прежней."
+          },
+          "response": [
+            {
+              "name": "summary-new-day",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/summary?date=2026-12-02",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-02"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"date\": \"2026-12-02\",\n  \"total_ml\": 0,\n  \"target_ml\": 2000,\n  \"progress_percent\": 0,\n  \"goal_reached\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Получить сводку · некорректная дата",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_DATE\");",
+                  "    pm.expect(data.error.field).to.equal(\"date\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "summary-date-invalid"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/summary?date={{invalid_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{invalid_date}}"
+                }
+              ]
+            },
+            "description": "Дата указана в формате YYYY-MM-DD, но 30 февраля не существует."
+          },
+          "response": [
+            {
+              "name": "summary-date-invalid",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/summary?date=2026-02-30",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "summary"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-02-30"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_DATE\",\n    \"message\": \"Укажите существующую дату в формате YYYY-MM-DD.\",\n    \"field\": \"date\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Напоминания",
+      "description": "Включение, частичное обновление и обработка неверного интервала.",
+      "item": [
+        {
+          "name": "Включить напоминания · 30 минут",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Переключатель и допустимый интервал\", function () {",
+                  "    pm.expect(data.enabled).to.equal(true);",
+                  "    pm.expect(data.interval_minutes).to.equal(30);",
+                  "    pm.expect([30, 60, 120]).to.include(data.interval_minutes);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "reminders-enabled"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true,\n  \"interval_minutes\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/settings/reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings",
+                "reminders"
+              ]
+            },
+            "description": "Установка допустимого интервала 30 минут и включение напоминаний."
+          },
+          "response": [
+            {
+              "name": "reminders-enabled",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"enabled\": true,\n  \"interval_minutes\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/settings/reminders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "settings",
+                    "reminders"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"enabled\": true,\n  \"interval_minutes\": 30\n}"
+            }
+          ]
+        },
+        {
+          "name": "Выключить напоминания",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "  });",
+                  "  pm.test(\"Переключатель выключен, интервал сохраняется\", function () {",
+                  "    pm.expect(data.enabled).to.equal(false);",
+                  "    pm.expect(data.interval_minutes).to.equal(30);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "reminders-disabled"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/settings/reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings",
+                "reminders"
+              ]
+            },
+            "description": "Частичное обновление. Пример ответа сохраняет ранее выбранный интервал 30 минут."
+          },
+          "response": [
+            {
+              "name": "reminders-disabled",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"enabled\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/settings/reminders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "settings",
+                    "reminders"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"enabled\": false,\n  \"interval_minutes\": 30\n}"
+            }
+          ]
+        },
+        {
+          "name": "Установить неверный интервал · 15 минут",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const data = pm.response.json();",
+                  "",
+                  "  pm.test(\"Статус 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "  });",
+                  "  pm.test(\"Структура ошибки и поле\", function () {",
+                  "    pm.expect(data.error.code).to.equal(\"INVALID_INTERVAL\");",
+                  "    pm.expect(data.error.field).to.equal(\"interval_minutes\");",
+                  "    pm.expect(data.error.message).to.be.a('string').and.not.be.empty;",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-mock-response-name",
+                "value": "reminders-invalid-interval"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interval_minutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/settings/reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings",
+                "reminders"
+              ]
+            },
+            "description": "Допустимы только 30, 60 и 120 минут."
+          },
+          "response": [
+            {
+              "name": "reminders-invalid-interval",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"interval_minutes\": 15\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/settings/reminders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "settings",
+                    "reminders"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_INTERVAL\",\n    \"message\": \"Выберите интервал 30, 60 или 120 минут.\",\n    \"field\": \"interval_minutes\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
